@@ -25,10 +25,10 @@ Các tên sách, mã đơn hàng và tình huống trên chỉ là ví dụ gi�
 - [x] 1. Chọn doanh nghiệp hư cấu và ghi 5 loại yêu cầu khách hàng vào README.
 - [x] 2. Định nghĩa schema Pydantic gồm `intent`, `order_id`, `phone`.
 - [x] 3. Viết 2 tool đọc dữ liệu JSON giả: tra đơn hàng và tra tồn kho.
-- [x] 4. Dựng vòng lặp có ngân sách bước và bộ phát hiện lặp (đã kiểm tra offline; chờ xác minh API thật).
-- [ ] 5. Chạy 3 câu hỏi mẫu và lưu output vào `runs/buoi1.txt`.
+- [x] 4. Dựng vòng lặp có ngân sách bước và bộ phát hiện lặp; đã xác minh chạy với API thật.
+- [x] 5. Chạy 3 câu hỏi mẫu và lưu output vào `runs/buoi1.txt`.
 
-Mỗi mục tương ứng với một commit riêng. Đã triển khai mục 1–4; phần 4 cần API key để xác minh chạy với model thật. Chưa thực hiện mục 5.
+Mỗi mục tương ứng với một commit riêng. Đã triển khai và chạy đủ 5 mục; kết quả chạy model thật được lưu trong `runs/buoi1.txt`.
 
 ## Schema phân loại ý định (mục 2)
 
@@ -101,7 +101,7 @@ Chạy kiểm tra tool:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Riêng hai tool của mục 3 không cần gọi model. File `runs/buoi1.txt` sẽ được tạo khi chạy toàn bộ agent ở mục 5.
+Riêng hai tool của mục 3 không cần gọi model. File `runs/buoi1.txt` chứa kết quả chạy toàn bộ agent ở mục 5.
 
 ## Vòng lặp agent và model thật (mục 4)
 
@@ -142,7 +142,7 @@ Mặc định `json_schema` yêu cầu server ràng buộc output bằng schema.
 
 Hướng dẫn FIT-AI do người học cung cấp xác nhận model `Qwen-27B`, endpoint `/v1/chat/completions` và xác thực Bearer. Request dùng header `User-Agent: TrangMoi-Helpdesk/1.0` theo lưu ý về tường lửa của trường. Khi bị giới hạn tốc độ, client áp dụng exponential backoff như yêu cầu; khi hết ngân sách ngày, dừng và thông báo hạn mức khôi phục lúc 07:00 sáng hôm sau theo hướng dẫn.
 
-Hướng dẫn chưa đưa ví dụ cụ thể cho `response_format` và tool calling. Các khả năng này vẫn cần kiểm tra bằng API thật; test offline chỉ xác minh code phía client. Tham khảo thêm [tài liệu Function Calling của Qwen](https://qwen.readthedocs.io/en/latest/framework/function_call.html).
+Đã chạy thành công 3 câu hỏi bằng API thật với `Qwen-27B`, `LLM_JSON_MODE=json_schema` và native tool calling ngày 14/12/2026. Gateway yêu cầu system message ở đầu lịch sử: adapter gộp chỉ dẫn thành một system message duy nhất; khi chuyển từ phân loại sang xử lý, harness thay chỉ dẫn của giai đoạn trước. Tham khảo thêm [tài liệu Function Calling của Qwen](https://qwen.readthedocs.io/en/latest/framework/function_call.html).
 
 ### Chạy agent
 
@@ -167,4 +167,24 @@ CLI luôn gọi model thật, không có chế độ giả lập thay thế âm 
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Chưa chạy 3 câu hỏi và chưa lưu `runs/buoi1.txt`; đó là phạm vi mục 5.
+## Kết quả chạy 3 câu hỏi (mục 5)
+
+Chạy từng câu bằng `main.py` và xem output trực tiếp trong terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 main.py "Đơn TM1001 của mình đã giao cho đơn vị vận chuyển chưa?"
+.\.venv\Scripts\python.exe -X utf8 main.py "Sách Những ngày đọc sách còn hàng không?"
+.\.venv\Scripts\python.exe -X utf8 main.py "Bạn kiểm tra giúp đơn TM9999 của mình đang ở đâu?"
+```
+
+Các lệnh sử dụng key trong `.env`, gọi API có tính vào hạn mức của trường và không tự sửa file output đã lưu. Muốn lưu một lượt chạy mới trong PowerShell, thêm `| Out-File -Encoding utf8 runs/buoi1.txt` vào lệnh đầu (ghi đè file), rồi thêm `| Out-File -Encoding utf8 -Append runs/buoi1.txt` vào hai lệnh sau. Khi đó file chứa lần lượt ba output JSON. Kiểm tra từng kết quả trước khi nộp; không coi lỗi API là lượt chạy thành công.
+
+Kết quả lượt chạy ngày 14/12/2026:
+
+| Câu hỏi | Tool | Kết quả thực tế | Số lần gọi model | Điều kiện dừng |
+| --- | --- | --- | --- | --- |
+| Đơn TM1001 của mình đã giao cho đơn vị vận chuyển chưa? | `track_order` | Đã giao cho đơn vị vận chuyển; đơn gồm 1 cuốn Nhập môn Python. | 3 | `final_answer` |
+| Sách Những ngày đọc sách còn hàng không? | `check_stock` | Sách BK002 hết hàng, tồn kho 0. | 3 | `final_answer` |
+| Bạn kiểm tra giúp đơn TM9999 của mình đang ở đâu? | `track_order` | Không tìm thấy đơn; đề nghị khách kiểm tra lại mã. | 3 | `final_answer` |
+
+`runs/buoi1.txt` lưu JSON UTF-8 gồm thời điểm chạy (UTC+7), model, endpoint, cấu hình ngân sách, câu hỏi và output thật: phân loại, trace tool, câu trả lời và lý do dừng. File không chứa API key. Ba câu này xác minh luồng thành công, hết hàng và không tìm thấy đơn; ngân sách bước và phát hiện lặp được kiểm tra bằng các test offline có kịch bản cố định.

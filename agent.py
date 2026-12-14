@@ -155,10 +155,11 @@ def run_agent(
                 )})
                 continue
             trace.append({"event": "classification", "data": classification})
-            messages.append({"role": "system", "content": (
+            # Thay chỉ dẫn phân loại bằng chỉ dẫn xử lý; không thêm system sau user.
+            messages[1] = {"role": "system", "content": (
                 "Phân loại đã hợp lệ. Bây giờ xử lý câu hỏi gốc bằng các tool được cung cấp "
                 "hoặc trả lời/hỏi lại khách. Không tiếp tục xuất JSON phân loại."
-            )})
+            )}
             continue
 
         if not reply.tool_calls:

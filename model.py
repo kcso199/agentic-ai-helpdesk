@@ -60,12 +60,15 @@ class APIModel:
         )
 
     def complete(self, messages, *, tools=None, response_schema=None) -> ModelReply:
-        payload = {"model": self.model, "messages": list(messages), "stream": False}
+        # Gateway Qwen yêu cầu một system message duy nhất ở đầu lịch sử.
+        system_parts = [message["content"] for message in messages if message["role"] == "system"]
+        conversation = [message for message in messages if message["role"] != "system"]
+        payload = {"model": self.model, "stream": False}
         if response_schema is not None:
             # Schema luôn nằm trong prompt, kể cả khi server chưa hỗ trợ constrained output.
-            payload["messages"] = [{"role": "system", "content": (
+            system_parts.insert(0, (
                 "Output phải là JSON theo schema: " + json.dumps(response_schema, ensure_ascii=False)
-            )}] + payload["messages"]
+            ))
             if self.json_mode == "json_schema":
                 payload["response_format"] = {
                     "type": "json_schema",
@@ -73,6 +76,9 @@ class APIModel:
                 }
             elif self.json_mode == "json_object":
                 payload["response_format"] = {"type": "json_object"}
+        payload["messages"] = (
+            [{"role": "system", "content": "\n\n".join(system_parts)}] if system_parts else []
+        ) + conversation
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"

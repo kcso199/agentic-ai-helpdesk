@@ -44,6 +44,20 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(json.loads(send.call_args.args[0].data)["tools"], TOOL_SCHEMAS)
 
     @patch("model.urlopen")
+    def test_system_messages_are_merged_at_start_for_qwen(self, send):
+        send.return_value = self.response({"content": "{}"})
+        self.model.complete([
+            {"role": "system", "content": "Base instruction"},
+            {"role": "system", "content": "Phase instruction"},
+            {"role": "user", "content": "Question"},
+        ], response_schema=IntentClassification.model_json_schema())
+        messages = json.loads(send.call_args.args[0].data)["messages"]
+        self.assertEqual([message["role"] for message in messages], ["system", "user"])
+        self.assertIn("Base instruction", messages[0]["content"])
+        self.assertIn("Phase instruction", messages[0]["content"])
+        self.assertIn("order_id", messages[0]["content"])
+
+    @patch("model.urlopen")
     def test_prompt_mode_still_includes_schema(self, send):
         send.return_value = self.response({"content": "{}"})
         self.model.json_mode = "prompt"

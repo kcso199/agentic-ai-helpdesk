@@ -1,0 +1,189 @@
+{
+  "lab": "Buổi 1 - Helpdesk Agent nhà sách Trang Mới",
+  "started_at": "2026-12-14T16:44:18+07:00",
+  "model": "Qwen-27B",
+  "endpoint": "https://api-fit.hcmus.edu.vn/v1/chat/completions",
+  "json_mode": "json_schema",
+  "budget_per_question": 8,
+  "results": [
+    {
+      "question": "Đơn TM1001 của mình đã giao cho đơn vị vận chuyển chưa?",
+      "stop_reason": "final_answer",
+      "answer": "Đơn TM1001 của bạn hiện đã được **giao cho đơn vị vận chuyển** rồi ạ.\n\nĐơn gồm 1 cuốn \"Nhập môn Python\".",
+      "model_calls": 3,
+      "classification": {
+        "intent": "order_status",
+        "order_id": "TM1001",
+        "phone": null
+      },
+      "trace": [
+        {
+          "event": "model_call",
+          "step": 1,
+          "phase": "classify"
+        },
+        {
+          "event": "classification",
+          "data": {
+            "intent": "order_status",
+            "order_id": "TM1001",
+            "phone": null
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 2,
+          "phase": "assist"
+        },
+        {
+          "event": "tool_result",
+          "step": 2,
+          "tool_call_id": "chatcmpl-tool-9badd3ad2b9746ac",
+          "tool": "track_order",
+          "arguments": {
+            "order_id": "TM1001"
+          },
+          "result": {
+            "status": "ok",
+            "order": {
+              "order_id": "TM1001",
+              "status": "shipping",
+              "status_description": "Đã giao cho đơn vị vận chuyển",
+              "items": [
+                {
+                  "book_id": "BK001",
+                  "title": "Nhập môn Python",
+                  "quantity": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 3,
+          "phase": "assist"
+        },
+        {
+          "event": "stop",
+          "reason": "final_answer",
+          "model_calls": 3
+        }
+      ]
+    },
+    {
+      "question": "Sách Những ngày đọc sách còn hàng không?",
+      "stop_reason": "final_answer",
+      "answer": "Sách “Những ngày đọc sách” (mã BK002) hiện **không còn hàng** (tồn kho 0).\n\nNếu bạn cần, tôi có thể giúp tra cứu sách khác.",
+      "model_calls": 3,
+      "classification": {
+        "intent": "stock_check",
+        "order_id": null,
+        "phone": null
+      },
+      "trace": [
+        {
+          "event": "model_call",
+          "step": 1,
+          "phase": "classify"
+        },
+        {
+          "event": "classification",
+          "data": {
+            "intent": "stock_check",
+            "order_id": null,
+            "phone": null
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 2,
+          "phase": "assist"
+        },
+        {
+          "event": "tool_result",
+          "step": 2,
+          "tool_call_id": "chatcmpl-tool-90f5b815058aff18",
+          "tool": "check_stock",
+          "arguments": {
+            "book_query": "Những ngày đọc sách"
+          },
+          "result": {
+            "status": "ok",
+            "book": {
+              "book_id": "BK002",
+              "title": "Những ngày đọc sách",
+              "quantity": 0
+            },
+            "in_stock": false
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 3,
+          "phase": "assist"
+        },
+        {
+          "event": "stop",
+          "reason": "final_answer",
+          "model_calls": 3
+        }
+      ]
+    },
+    {
+      "question": "Bạn kiểm tra giúp đơn TM9999 của mình đang ở đâu?",
+      "stop_reason": "final_answer",
+      "answer": "Tôi không tìm thấy đơn TM9999 trong hệ thống. Bạn kiểm tra lại mã đơn cho tôi nhé (xem trong email xác nhận hoặc tin nhắn xác nhận đơn hàng), rồi gửi lại để tôi tra cứu giúp.",
+      "model_calls": 3,
+      "classification": {
+        "intent": "order_status",
+        "order_id": "TM9999",
+        "phone": null
+      },
+      "trace": [
+        {
+          "event": "model_call",
+          "step": 1,
+          "phase": "classify"
+        },
+        {
+          "event": "classification",
+          "data": {
+            "intent": "order_status",
+            "order_id": "TM9999",
+            "phone": null
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 2,
+          "phase": "assist"
+        },
+        {
+          "event": "tool_result",
+          "step": 2,
+          "tool_call_id": "chatcmpl-tool-914c9dc7fa4f9ae4",
+          "tool": "track_order",
+          "arguments": {
+            "order_id": "TM9999"
+          },
+          "result": {
+            "status": "not_found",
+            "order_id": "TM9999",
+            "message": "Không tìm thấy đơn. Hãy hỏi khách kiểm tra lại mã đơn, không tự đoán mã khác."
+          }
+        },
+        {
+          "event": "model_call",
+          "step": 3,
+          "phase": "assist"
+        },
+        {
+          "event": "stop",
+          "reason": "final_answer",
+          "model_calls": 3
+        }
+      ]
+    }
+  ]
+}
