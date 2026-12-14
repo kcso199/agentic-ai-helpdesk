@@ -25,10 +25,10 @@ Các tên sách, mã đơn hàng và tình huống trên chỉ là ví dụ gi�
 - [x] 1. Chọn doanh nghiệp hư cấu và ghi 5 loại yêu cầu khách hàng vào README.
 - [x] 2. Định nghĩa schema Pydantic gồm `intent`, `order_id`, `phone`.
 - [x] 3. Viết 2 tool đọc dữ liệu JSON giả: tra đơn hàng và tra tồn kho.
-- [ ] 4. Dựng vòng lặp có ngân sách bước và bộ phát hiện lặp.
+- [x] 4. Dựng vòng lặp có ngân sách bước và bộ phát hiện lặp (đã kiểm tra offline; chờ xác minh API thật).
 - [ ] 5. Chạy 3 câu hỏi mẫu và lưu output vào `runs/buoi1.txt`.
 
-Mỗi mục tương ứng với một commit riêng. Hiện tại đã hoàn thành phần triển khai mục 1, 2 và 3.
+Mỗi mục tương ứng với một commit riêng. Đã triển khai mục 1–4; phần 4 cần API key để xác minh chạy với model thật. Chưa thực hiện mục 5.
 
 ## Schema phân loại ý định (mục 2)
 
@@ -66,7 +66,7 @@ print(result.model_dump_json(indent=2))
 json_schema = IntentClassification.model_json_schema()
 ```
 
-Nếu output sai, Pydantic phát sinh `ValidationError` để code xử lý. Theo slide, đúng schema chỉ đảm bảo cấu trúc hợp lệ, không đảm bảo model đã hiểu đúng ý định hoặc mã đơn thực sự tồn tại. Mục 2 mới định nghĩa schema; phần gọi model, tool và vòng lặp được triển khai sau.
+Nếu output sai, Pydantic phát sinh `ValidationError` để code xử lý. Theo slide, đúng schema chỉ đảm bảo cấu trúc hợp lệ, không đảm bảo model đã hiểu đúng ý định hoặc mã đơn thực sự tồn tại. Mục 2 định nghĩa schema; phần gọi model nằm trong vòng lặp ở mục 4.
 
 Tham khảo API: [Pydantic Models](https://pydantic.dev/docs/validation/latest/concepts/models/).
 
@@ -101,4 +101,70 @@ Chạy kiểm tra tool:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Mục 3 chưa gọi model và chưa dựng vòng lặp agent. File `runs/buoi1.txt` sẽ được tạo khi chạy toàn bộ agent ở mục 5.
+Riêng hai tool của mục 3 không cần gọi model. File `runs/buoi1.txt` sẽ được tạo khi chạy toàn bộ agent ở mục 5.
+
+## Vòng lặp agent và model thật (mục 4)
+
+`agent.py` triển khai vòng lặp viết tay, bám phần mô tả `s1_03` (trang 63) và `s1_04` (trang 74–75) trong slide. Thư mục tài liệu hiện chỉ có PDF, chưa có mã nguồn hai demo gốc.
+
+1. Gửi câu hỏi tới model để phân loại thành JSON, dùng schema của mục 2 để kiểm tra. Output sai schema được yêu cầu sửa trong giới hạn ngân sách.
+2. Gửi lịch sử, kết quả phân loại và hai tool schema cho model. Model quyết định gọi tool hay trả lời/hỏi lại khách.
+3. Harness kiểm tra tên và tham số tool, thực thi tool và thêm kết quả vào lịch sử bằng `role: tool`, gắn đúng `tool_call_id`.
+4. Model đọc observation và chọn hành động tiếp theo. Harness tiếp tục hoặc dừng theo các giới hạn dưới đây.
+
+| Điều kiện | Hành vi |
+| --- | --- |
+| Model trả nội dung và không gọi tool | Dừng với `final_answer`; nội dung có thể là câu trả lời hoặc câu hỏi xin thêm thông tin. |
+| Hết `budget` (mặc định 8 lần gọi model) | Dừng với `budget_exhausted`, báo chưa có câu trả lời cuối; giữ các kết quả đã có trong trace. |
+| Cùng `(tool, arguments)` xuất hiện lần thứ 3 trong cửa sổ 6 lần đề xuất tool | Dừng với `loop_detected` trước khi thực thi lần thứ 3, đề nghị nhân viên hỗ trợ. |
+| Hơn 4 tool trong một phản hồi | Dừng với `tool_limit` trước khi thực thi phản hồi đó. |
+| API trả 429 do giới hạn tốc độ | Harness chờ tăng dần 1, 2, 4 giây, tối đa 3 lần thử lại cho cả phiên; mỗi request vẫn tính vào budget. Nếu còn lỗi, dừng với `rate_limited`. |
+| API trả 429 với `Budget has been exceeded` | Dừng ngay với `daily_budget_exhausted`, không thử lại. |
+| Lỗi API khác hoặc response API bị cắt ngắn | Dừng với `model_error`. Không có retry API ngầm trong adapter. |
+| Nội dung rỗng hoặc tool call ID không hợp lệ | Dừng với `invalid_response`. |
+
+Budget tính cả phân loại, các lần sửa JSON và thử lại sau 429, nên tổng số request model không vượt quá giới hạn. Bộ phát hiện lặp chuẩn hóa thứ tự key, khoảng trắng hai đầu và hoa thường của tham số tra cứu. Đây là bộ phát hiện **trùng action**, không phải bộ đo mọi dạng thiếu tiến triển. Khi dừng và đề nghị nhân viên hỗ trợ, chương trình chỉ báo cho khách, chưa tạo ticket hay thực sự chuyển cuộc hội thoại.
+
+### Cấu hình model
+
+`model.py` gọi `POST /chat/completions` theo giao thức tương thích OpenAI; không gửi request tới dịch vụ OpenAI. Cấu hình theo endpoint được cung cấp:
+
+```dotenv
+LLM_BASE_URL=https://api-fit.hcmus.edu.vn/v1
+LLM_MODEL=Qwen-27B
+LLM_API_KEY=
+LLM_JSON_MODE=json_schema
+```
+
+Trên máy mới, sao chép `.env.example` thành `.env` nếu chưa có, rồi điền key vào `LLM_API_KEY`. Không ghi key vào mã nguồn hoặc README. `.env` đã được Git bỏ qua; `.env.example` chỉ chứa cấu hình mẫu không có key. Biến môi trường có sẵn được ưu tiên hơn `.env`.
+
+Mặc định `json_schema` yêu cầu server ràng buộc output bằng schema. Nếu server không hỗ trợ chế độ này, đổi `LLM_JSON_MODE` thành `json_object` hoặc `prompt` tùy khả năng của server. Cả ba chế độ đều được Pydantic kiểm tra ở phía ứng dụng; chế độ `prompt` chỉ gửi schema trong chỉ dẫn, không bảo đảm model sinh JSON hợp lệ. Không tự động gửi thêm request để thử chế độ khác.
+
+Hướng dẫn FIT-AI do người học cung cấp xác nhận model `Qwen-27B`, endpoint `/v1/chat/completions` và xác thực Bearer. Request dùng header `User-Agent: TrangMoi-Helpdesk/1.0` theo lưu ý về tường lửa của trường. Khi bị giới hạn tốc độ, client áp dụng exponential backoff như yêu cầu; khi hết ngân sách ngày, dừng và thông báo hạn mức khôi phục lúc 07:00 sáng hôm sau theo hướng dẫn.
+
+Hướng dẫn chưa đưa ví dụ cụ thể cho `response_format` và tool calling. Các khả năng này vẫn cần kiểm tra bằng API thật; test offline chỉ xác minh code phía client. Tham khảo thêm [tài liệu Function Calling của Qwen](https://qwen.readthedocs.io/en/latest/framework/function_call.html).
+
+### Chạy agent
+
+Từ thư mục repository, cài thêm dependency và chạy bằng model thật:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -X utf8 main.py "Đơn TM1001 đã giao chưa?"
+```
+
+Thử giới hạn ngân sách:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 main.py "Đơn TM1001 đã giao chưa?" --budget 2
+```
+
+Output JSON gồm `classification`, `answer`, `stop_reason`, `model_calls` và `trace`. Trace ghi lời gọi model, kết quả phân loại, tool arguments, tool results và lý do dừng; không ghi API key hay suy luận nội bộ của model. Mã thoát 0 khi có `final_answer`, 1 khi dừng bất thường và 2 khi cấu hình/tham số CLI sai.
+
+CLI luôn gọi model thật, không có chế độ giả lập thay thế âm thầm. Các bài kiểm tra dùng model có kịch bản cố định chỉ để kiểm tra harness và mock HTTP để kiểm tra adapter:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Chưa chạy 3 câu hỏi và chưa lưu `runs/buoi1.txt`; đó là phạm vi mục 5.
