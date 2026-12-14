@@ -24,11 +24,11 @@ Các tên sách, mã đơn hàng và tình huống trên chỉ là ví dụ gi�
 
 - [x] 1. Chọn doanh nghiệp hư cấu và ghi 5 loại yêu cầu khách hàng vào README.
 - [x] 2. Định nghĩa schema Pydantic gồm `intent`, `order_id`, `phone`.
-- [ ] 3. Viết 2 tool đọc dữ liệu JSON giả: tra đơn hàng và tra tồn kho.
+- [x] 3. Viết 2 tool đọc dữ liệu JSON giả: tra đơn hàng và tra tồn kho.
 - [ ] 4. Dựng vòng lặp có ngân sách bước và bộ phát hiện lặp.
 - [ ] 5. Chạy 3 câu hỏi mẫu và lưu output vào `runs/buoi1.txt`.
 
-Mỗi mục tương ứng với một commit riêng. Hiện tại đã hoàn thành mục 1 và 2.
+Mỗi mục tương ứng với một commit riêng. Hiện tại đã hoàn thành phần triển khai mục 1, 2 và 3.
 
 ## Schema phân loại ý định (mục 2)
 
@@ -69,3 +69,36 @@ json_schema = IntentClassification.model_json_schema()
 Nếu output sai, Pydantic phát sinh `ValidationError` để code xử lý. Theo slide, đúng schema chỉ đảm bảo cấu trúc hợp lệ, không đảm bảo model đã hiểu đúng ý định hoặc mã đơn thực sự tồn tại. Mục 2 mới định nghĩa schema; phần gọi model, tool và vòng lặp được triển khai sau.
 
 Tham khảo API: [Pydantic Models](https://pydantic.dev/docs/validation/latest/concepts/models/).
+
+## Hai tool tra cứu (mục 3)
+
+`tools.py` cung cấp hai tool chỉ đọc trên dữ liệu giả trong `data/`. Toàn bộ sách, đơn hàng và số lượng đều hư cấu.
+
+| Tool | Tham số | Dữ liệu | Kết quả |
+| --- | --- | --- | --- |
+| `track_order` | `order_id`: mã đơn | `data/orders.json` | Trạng thái và danh sách sách trong đơn. |
+| `check_stock` | `book_query`: mã sách hoặc tên đầy đủ | `data/inventory.json` | Thông tin sách, số lượng và cờ `in_stock`. |
+
+Tra cứu bỏ khoảng trắng ở hai đầu và không phân biệt hoa thường. Tên sách cần đầy đủ, có dấu; chưa hỗ trợ tìm gần đúng. Sách có số lượng 0 trả `status: "ok"` và `in_stock: false`, khác với `status: "not_found"` khi không có sách trong dữ liệu.
+
+Áp dụng phần Function Calling và Observation trong slide:
+
+- `TOOL_SCHEMAS` mô tả tên, chức năng và JSON Schema tham số của từng tool.
+- `execute_tool(name, arguments)` kiểm tra tên trong danh sách cho phép và dùng Pydantic kiểm tra tham số trước khi thực thi.
+- Kết quả là dữ liệu có cấu trúc để gửi lại model ở mục 4. Tool không tìm thấy dữ liệu sẽ hướng dẫn hỏi lại khách; lỗi tham số, tool không tồn tại và lỗi đọc dữ liệu có trạng thái riêng.
+- Tool chỉ đọc file JSON, không hủy đơn, đổi trả hay thay đổi tồn kho. Đường dẫn dữ liệu dựa trên vị trí `tools.py`, không phụ thuộc thư mục chạy lệnh.
+
+Chạy thử trực tiếp trong PowerShell tại thư mục repository, không cần API key:
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -c "import json; from tools import execute_tool; print(json.dumps(execute_tool('track_order', {'order_id': 'TM1001'}), ensure_ascii=False, indent=2))"
+.\.venv\Scripts\python.exe -X utf8 -c "import json; from tools import execute_tool; print(json.dumps(execute_tool('check_stock', {'book_query': 'BK002'}), ensure_ascii=False, indent=2))"
+```
+
+Chạy kiểm tra tool:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Mục 3 chưa gọi model và chưa dựng vòng lặp agent. File `runs/buoi1.txt` sẽ được tạo khi chạy toàn bộ agent ở mục 5.

@@ -1,0 +1,5 @@
+[
+  {"book_id": "BK001", "title": "Nhập môn Python", "quantity": 12},
+  {"book_id": "BK002", "title": "Những ngày đọc sách", "quantity": 0},
+  {"book_id": "BK003", "title": "Kỹ năng học tập hiệu quả", "quantity": 5}
+]

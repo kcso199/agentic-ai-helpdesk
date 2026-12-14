@@ -1,0 +1,20 @@
+[
+  {
+    "order_id": "TM1001",
+    "status": "shipping",
+    "status_description": "Đã giao cho đơn vị vận chuyển",
+    "items": [{"book_id": "BK001", "title": "Nhập môn Python", "quantity": 1}]
+  },
+  {
+    "order_id": "TM1002",
+    "status": "delivered",
+    "status_description": "Đã giao hàng",
+    "items": [{"book_id": "BK002", "title": "Những ngày đọc sách", "quantity": 2}]
+  },
+  {
+    "order_id": "TM1003",
+    "status": "processing",
+    "status_description": "Nhà sách đang chuẩn bị hàng",
+    "items": [{"book_id": "BK003", "title": "Kỹ năng học tập hiệu quả", "quantity": 1}]
+  }
+]
